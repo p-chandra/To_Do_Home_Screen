@@ -46,7 +46,6 @@ public class MainActivity extends Activity {
     private static final String TASKS = "tasks";
     private static final String ALIGNMENT = "alignment";
     private static final String LOCK_PLACEMENT = "lock_placement";
-    private static final int HOME_TOP = 15;
     private static final int LOCK_MIN_TOP = 10;
     private static final int LOCK_MAX_TOP = 65;
     private static final int LOCK_DEFAULT_TOP = 34;
@@ -91,7 +90,7 @@ public class MainActivity extends Activity {
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button apply = new Button(this);
         apply.setText(R.string.apply_wallpaper);
-        apply.setOnClickListener(view -> chooseWallpaperDestination(apply));
+        apply.setOnClickListener(view -> previewLockWallpaper(apply));
         header.addView(apply);
         screen.addView(header);
 
@@ -139,7 +138,7 @@ public class MainActivity extends Activity {
         title.setContentDescription(getString(R.string.title_alignment, alignmentLabel()));
     }
 
-    private void chooseWallpaperDestination(Button apply) {
+    private void previewLockWallpaper(Button apply) {
         WallpaperManager wallpaper = WallpaperManager.getInstance(this);
         if (Build.VERSION.SDK_INT < 24
                 || !wallpaper.isWallpaperSupported() || !wallpaper.isSetWallpaperAllowed()) {
@@ -147,25 +146,6 @@ public class MainActivity extends Activity {
             return;
         }
 
-        int[] destinations = {
-                WallpaperManager.FLAG_LOCK,
-                WallpaperManager.FLAG_SYSTEM,
-                WallpaperManager.FLAG_LOCK | WallpaperManager.FLAG_SYSTEM
-        };
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.wallpaper_destination)
-                .setItems(R.array.wallpaper_destinations, (dialog, choice) -> {
-                    int destination = destinations[choice];
-                    if ((destination & WallpaperManager.FLAG_LOCK) != 0) {
-                        previewLockWallpaper(apply, wallpaper, destination);
-                    } else {
-                        applyWallpaper(apply, wallpaper, destination, HOME_TOP);
-                    }
-                })
-                .show();
-    }
-
-    private void previewLockWallpaper(Button apply, WallpaperManager wallpaper, int destination) {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(24), dp(8), dp(24), dp(8));
@@ -204,7 +184,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.apply_wallpaper, (dialog, button) -> {
                     int top = LOCK_MIN_TOP + slider.getProgress();
                     preferences.edit().putInt(LOCK_PLACEMENT, top).apply();
-                    applyWallpaper(apply, wallpaper, destination, top);
+                    applyLockWallpaper(apply, wallpaper, top);
                 })
                 .show();
     }
@@ -215,13 +195,13 @@ public class MainActivity extends Activity {
     }
 
     @android.annotation.TargetApi(24)
-    private void applyWallpaper(Button apply, WallpaperManager wallpaper, int destination, int top) {
+    private void applyLockWallpaper(Button apply, WallpaperManager wallpaper, int top) {
         Bitmap image = renderWallpaper(top, 2560);
         apply.setEnabled(false);
         new Thread(() -> {
             boolean applied;
             try {
-                applied = wallpaper.setBitmap(image, null, false, destination) != 0;
+                applied = wallpaper.setBitmap(image, null, false, WallpaperManager.FLAG_LOCK) != 0;
             } catch (IOException | IllegalArgumentException | SecurityException failure) {
                 applied = false;
             } finally {
