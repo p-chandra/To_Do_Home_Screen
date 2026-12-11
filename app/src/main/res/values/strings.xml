@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">To-do</string>
+    <string name="task_hint">New task</string>
+    <string name="empty_hint">Tap to start your checklist</string>
+    <string name="title_alignment">To-do. %1$s. Tap to change alignment.</string>
+    <string-array name="checklist_alignments">
+        <item>Left aligned</item>
+        <item>Centered</item>
+        <item>Right aligned</item>
+    </string-array>
+    <string name="apply_wallpaper">Apply</string>
+    <string name="wallpaper_destination">Apply wallpaper to</string>
+    <string-array name="wallpaper_destinations">
+        <item>Lock</item>
+        <item>Home</item>
+        <item>Both</item>
+    </string-array>
+    <string name="wallpaper_preview">Checklist wallpaper preview</string>
+    <string name="wallpaper_placement">Lock screen placement</string>
+    <string name="wallpaper_offset">%1$d%% from the top</string>
+    <string name="wallpaper_applied">Wallpaper updated</string>
+    <string name="wallpaper_failed">Could not update the wallpaper</string>
+    <string name="wallpaper_unavailable">Wallpaper changes are unavailable on this device</string>
+</resources>
