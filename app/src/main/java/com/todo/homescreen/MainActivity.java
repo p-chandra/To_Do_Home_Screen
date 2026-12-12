@@ -113,11 +113,46 @@ public class MainActivity extends Activity {
         emptyHint.setOnClickListener(view -> focusLastDraft());
         checklist.addView(emptyHint);
         title.setOnClickListener(view -> cycleAlignment(title));
+        title.setOnLongClickListener(view -> {
+            clearCompletedTasks();
+            return true;
+        });
         updateTitleDescription(title);
 
         setContentView(screen);
         loadTasks();
         screen.requestFocus();
+    }
+
+    private void clearCompletedTasks() {
+        int removed = 0;
+        boolean removedFocusedRow = false;
+        for (int i = tasks.size() - 1; i >= 0; i--) {
+            if (!tasks.get(i).optBoolean("done")) {
+                continue;
+            }
+            removedFocusedRow |= checklist.getChildAt(i).hasFocus();
+            tasks.remove(i);
+            checklist.removeViewAt(i);
+            removed++;
+        }
+
+        if (removed == 0) {
+            Toast.makeText(this, R.string.no_completed_tasks, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        saveTasks();
+        if (tasks.isEmpty()) {
+            checklist.addView(emptyHint);
+        }
+        if (removedFocusedRow) {
+            getSystemService(InputMethodManager.class)
+                    .hideSoftInputFromWindow(checklist.getWindowToken(), 0);
+        }
+        fitRowsToScreen();
+        String message = getResources().getQuantityString(R.plurals.completed_tasks_cleared,
+                removed, removed);
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     private void cycleAlignment(TextView title) {

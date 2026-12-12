@@ -2,7 +2,12 @@
     <string name="app_name">To-do</string>
     <string name="task_hint">New task</string>
     <string name="empty_hint">Tap to start your checklist</string>
-    <string name="title_alignment">To-do. %1$s. Tap to change alignment.</string>
+    <string name="title_alignment">To-do. %1$s. Tap to change alignment. Touch and hold to clear completed tasks.</string>
+    <string name="no_completed_tasks">No completed tasks to clear</string>
+    <plurals name="completed_tasks_cleared">
+        <item quantity="one">Cleared %d completed task</item>
+        <item quantity="other">Cleared %d completed tasks</item>
+    </plurals>
     <string-array name="checklist_alignments">
         <item>Left aligned</item>
         <item>Centered</item>
