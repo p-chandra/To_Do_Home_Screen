@@ -17,9 +17,12 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -78,7 +81,7 @@ public class MainActivity extends Activity {
             getWindow().setDecorFitsSystemWindows(false);
         }
 
-        TextView title = new TextView(this);
+        TextView title = new ChecklistTitle();
         title.setText(R.string.app_name);
         title.setTextSize(32);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -103,6 +106,7 @@ public class MainActivity extends Activity {
             }
         });
         checklist.setOnClickListener(view -> focusLastDraft());
+        checklist.setOnDragListener((view, event) -> handleTaskDrag(event));
         screen.addView(checklist, new LinearLayout.LayoutParams(-1, 0, 1));
 
         emptyHint = new TextView(this);
@@ -122,6 +126,61 @@ public class MainActivity extends Activity {
         setContentView(screen);
         loadTasks();
         screen.requestFocus();
+    }
+
+    private final class ChecklistTitle extends TextView {
+        private static final long CLEAR_HOLD_MS = 3000;
+        private final int touchSlop = ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+        private final Runnable clearOnHold = () -> {
+            setPressed(false);
+            performLongClick();
+        };
+
+        ChecklistTitle() {
+            super(MainActivity.this);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    setPressed(true);
+                    postDelayed(clearOnHold, CLEAR_HOLD_MS);
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (event.getX() < -touchSlop || event.getX() >= getWidth() + touchSlop
+                            || event.getY() < -touchSlop || event.getY() >= getHeight() + touchSlop) {
+                        cancelHold();
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    boolean tap = isPressed() && event.getEventTime() - event.getDownTime()
+                            < ViewConfiguration.getLongPressTimeout();
+                    cancelHold();
+                    if (tap) {
+                        performClick();
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    cancelHold();
+                    break;
+                default:
+                    break;
+            }
+            return true;
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            cancelHold();
+            super.onDetachedFromWindow();
+        }
+
+        private void cancelHold() {
+            removeCallbacks(clearOnHold);
+            setPressed(false);
+        }
     }
 
     private void clearCompletedTasks() {
@@ -393,6 +452,7 @@ public class MainActivity extends Activity {
         CheckBox checkbox = new CheckBox(this);
         checkbox.setGravity(Gravity.CENTER_VERTICAL);
         checkbox.setChecked(task.optBoolean("done"));
+        checkbox.setOnLongClickListener(view -> startTaskDrag(row));
         row.addView(checkbox, new LinearLayout.LayoutParams(dp(48), -1));
 
         EditText editor = new TaskEditor(row);
@@ -449,6 +509,61 @@ public class MainActivity extends Activity {
             saveTasks();
         });
         return editor;
+    }
+
+    private boolean startTaskDrag(LinearLayout row) {
+        if (tasks.size() < 2) {
+            return true;
+        }
+        View.DragShadowBuilder shadow = new View.DragShadowBuilder(row);
+        boolean started = Build.VERSION.SDK_INT >= 24
+                ? row.startDragAndDrop(null, shadow, row, 0)
+                : row.startDrag(null, shadow, row, 0);
+        if (started) {
+            row.setAlpha(0.35f);
+        }
+        return true;
+    }
+
+    private boolean handleTaskDrag(DragEvent event) {
+        if (!(event.getLocalState() instanceof LinearLayout row)
+                || row.getParent() != checklist) {
+            return false;
+        }
+        switch (event.getAction()) {
+            case DragEvent.ACTION_DROP:
+                moveTaskRow(row, event.getY());
+                break;
+            case DragEvent.ACTION_DRAG_ENDED:
+                row.setAlpha(1f);
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    private void moveTaskRow(LinearLayout row, float dropY) {
+        int from = checklist.indexOfChild(row);
+        int to = 0;
+        for (int i = 0; i < tasks.size(); i++) {
+            View other = checklist.getChildAt(i);
+            if (other != row && dropY >= other.getTop() + other.getHeight() / 2f) {
+                to++;
+            }
+        }
+        if (to == from) {
+            return;
+        }
+
+        View focused = row.findFocus();
+        tasks.add(to, tasks.remove(from));
+        checklist.removeViewAt(from);
+        checklist.addView(row, to);
+        if (focused != null) {
+            focused.requestFocus();
+        }
+        saveTasks();
     }
 
     private void alignTaskRow(LinearLayout row, EditText editor) {
@@ -509,6 +624,15 @@ public class MainActivity extends Activity {
         TaskEditor(LinearLayout row) {
             super(MainActivity.this);
             this.row = row;
+        }
+
+        @Override
+        public boolean onDragEvent(DragEvent event) {
+            // Let the checklist handle row moves even when the drop is over the text editor.
+            if (event.getLocalState() instanceof LinearLayout) {
+                return false;
+            }
+            return super.onDragEvent(event);
         }
 
         private boolean removeIfEmpty() {
