@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private LinearLayout checklist;
     private TextView emptyHint;
     private int alignment;
+    private int dragPreviewIndex = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -520,7 +521,7 @@ public class MainActivity extends Activity {
                 ? row.startDragAndDrop(null, shadow, row, 0)
                 : row.startDrag(null, shadow, row, 0);
         if (started) {
-            row.setAlpha(0.35f);
+            row.setAlpha(0f);
         }
         return true;
     }
@@ -531,10 +532,20 @@ public class MainActivity extends Activity {
             return false;
         }
         switch (event.getAction()) {
+            case DragEvent.ACTION_DRAG_LOCATION:
+                previewTaskDrop(row, taskDropIndex(row, event.getY()));
+                break;
+            case DragEvent.ACTION_DRAG_EXITED:
+                previewTaskDrop(row, checklist.indexOfChild(row));
+                break;
             case DragEvent.ACTION_DROP:
-                moveTaskRow(row, event.getY());
+                int target = taskDropIndex(row, event.getY());
+                resetTaskDragPreview();
+                moveTaskRow(row, target);
+                row.setAlpha(1f);
                 break;
             case DragEvent.ACTION_DRAG_ENDED:
+                resetTaskDragPreview();
                 row.setAlpha(1f);
                 break;
             default:
@@ -543,15 +554,50 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private void moveTaskRow(LinearLayout row, float dropY) {
-        int from = checklist.indexOfChild(row);
-        int to = 0;
+    private int taskDropIndex(LinearLayout row, float dropY) {
+        int target = 0;
         for (int i = 0; i < tasks.size(); i++) {
             View other = checklist.getChildAt(i);
             if (other != row && dropY >= other.getTop() + other.getHeight() / 2f) {
-                to++;
+                target++;
             }
         }
+        return target;
+    }
+
+    private void previewTaskDrop(LinearLayout row, int target) {
+        if (target == dragPreviewIndex) {
+            return;
+        }
+        dragPreviewIndex = target;
+        int from = checklist.indexOfChild(row);
+        int rowHeight = row.getHeight();
+        for (int i = 0; i < tasks.size(); i++) {
+            if (i == from) {
+                continue;
+            }
+            int offset = 0;
+            if (i > from && i <= target) {
+                offset = -rowHeight;
+            } else if (i < from && i >= target) {
+                offset = rowHeight;
+            }
+            View neighbor = checklist.getChildAt(i);
+            neighbor.animate().translationY(offset).setDuration(160).start();
+        }
+    }
+
+    private void resetTaskDragPreview() {
+        dragPreviewIndex = -1;
+        for (int i = 0; i < checklist.getChildCount(); i++) {
+            View row = checklist.getChildAt(i);
+            row.animate().cancel();
+            row.setTranslationY(0);
+        }
+    }
+
+    private void moveTaskRow(LinearLayout row, int to) {
+        int from = checklist.indexOfChild(row);
         if (to == from) {
             return;
         }
